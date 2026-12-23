@@ -1,3 +1,4 @@
+pub use brush_train::config::{DepthDecay, RgbLossType};
 use clap::{Args, Parser};
 use serde::{Deserialize, Serialize};
 

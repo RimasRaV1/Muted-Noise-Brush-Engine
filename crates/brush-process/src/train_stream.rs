@@ -164,10 +164,12 @@ pub(crate) async fn train_stream(
     let mut eval_scene = dataset.eval;
 
     let mut train_duration = Duration::from_secs(0);
-    let mut dataloader = SceneLoader::new(
+    let load_depth = train_stream_config.train_config.depth_loss_weight > 0.0;
+    let mut dataloader = SceneLoader::new_with_depth(
         &dataset.train,
         process_config.seed,
         &train_stream_config.load_config,
+        load_depth,
     );
     // Per-train-view (world center, focal-px at native res) for the
     // Mip-Splatting 3D filter (always on).
@@ -185,6 +187,7 @@ pub(crate) async fn train_stream(
         process_config.seed,
     );
     trainer.set_view_cams(view_cams.clone());
+    trainer.set_num_views(dataset.train.views.len());
 
     // Get the dataset name from the base path (if available) for interpolation.
     let dataset_name = vfs
@@ -277,10 +280,11 @@ pub(crate) async fn train_stream(
             // whole dataset, which at 100% scale buys nothing.
             if lod_img_pct < 100 {
                 let lod_scene = dataset.train.clone().with_image_scale(cumulative_scale);
-                dataloader = SceneLoader::new(
+                dataloader = SceneLoader::new_with_depth(
                     &lod_scene,
                     process_config.seed,
                     &train_stream_config.load_config,
+                    load_depth,
                 );
             }
 
@@ -292,6 +296,7 @@ pub(crate) async fn train_stream(
                 process_config.seed,
             );
             trainer.set_view_cams(view_cams.clone());
+            trainer.set_num_views(dataset.train.views.len());
 
             log::info!(
                 "LOD {current_lod}/{lod_levels}: Training for {lod_refine_steps} steps (image scale {:.0}%)",
