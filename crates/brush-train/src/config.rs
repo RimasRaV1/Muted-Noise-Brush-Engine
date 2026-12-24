@@ -243,12 +243,15 @@ mod tests {
 
     #[test]
     fn depth_decay_schedules_behave_as_expected() {
-        assert!((DepthDecay::None.factor(500, 1000, 0.1) - 1.0).abs() < 1e-6, "None stays 1.0");
-        assert!((DepthDecay::Linear.factor(0, 1000, 0.1) - 1.0).abs() < 1e-6, "Linear starts at 1.0");
-        assert!((DepthDecay::Linear.factor(500, 1000, 0.1) - 0.55).abs() < 1e-6, "Linear midpoint");
-        assert!((DepthDecay::Linear.factor(1000, 1000, 0.1) - 0.1).abs() < 1e-6, "Linear end");
-        assert!((DepthDecay::Cosine.factor(0, 1000, 0.1) - 1.0).abs() < 1e-6, "Cosine starts at 1.0");
-        assert!((DepthDecay::Cosine.factor(500, 1000, 0.1) - 0.55).abs() < 1e-6, "Cosine midpoint");
-        assert!((DepthDecay::Cosine.factor(1000, 1000, 0.1) - 0.1).abs() < 1e-6, "Cosine end");
+        let check = |got: f32, exp: f32, msg: &str| {
+            assert!((got - exp).abs() < 1e-6, "{msg}: got {got}, expected {exp}");
+        };
+        check(DepthDecay::None.factor(500, 1000, 0.1), 1.0, "None");
+        check(DepthDecay::Linear.factor(0, 1000, 0.1), 1.0, "Linear start");
+        check(DepthDecay::Linear.factor(500, 1000, 0.1), 0.55, "Linear mid");
+        check(DepthDecay::Linear.factor(1000, 1000, 0.1), 0.1, "Linear end");
+        check(DepthDecay::Cosine.factor(0, 1000, 0.1), 1.0, "Cosine start");
+        check(DepthDecay::Cosine.factor(500, 1000, 0.1), 0.55, "Cosine mid");
+        check(DepthDecay::Cosine.factor(1000, 1000, 0.1), 0.1, "Cosine end");
     }
 }

@@ -271,8 +271,7 @@ impl SplatTrainer {
         let use_appearance = self.config.bilateral_grid || self.config.ppisp;
         if use_appearance && self.appearance.is_none() {
             let num_views = self.num_views.max(batch.view_index + 1);
-            self.appearance =
-                AppearanceCompensation::from_config(&self.config, num_views, &device);
+            self.appearance = AppearanceCompensation::from_config(&self.config, num_views, &device);
         }
 
         let eff_depth_weight = if self.config.depth_loss_weight > 0.0 && batch.depth.is_some() {

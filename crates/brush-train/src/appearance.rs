@@ -59,10 +59,11 @@ impl BilateralGrid {
         for _ in 0..(num_views * GRID_CELLS) {
             init.extend_from_slice(&id_cell);
         }
-        let grids_inner =
-            Tensor::<1>::from_floats(init.as_slice(), &inner_dev).reshape([num_views, GRID_CELLS, 12]);
+        let grids_flat = Tensor::<1>::from_floats(init.as_slice(), &inner_dev);
+        let grids_inner = grids_flat.reshape([num_views, GRID_CELLS, 12]);
         let grids = Tensor::from_inner(grids_inner).require_grad();
-        let identity_row = Tensor::<1>::from_floats(id_cell.as_slice(), &inner_dev).reshape([1, 12]);
+        let id_flat = Tensor::<1>::from_floats(id_cell.as_slice(), &inner_dev);
+        let identity_row = id_flat.reshape([1, 12]);
 
         Self {
             grids,
@@ -153,10 +154,9 @@ impl BilateralGrid {
 
         let mut affine: Option<Tensor<2>> = None;
         for (li, yi, xi, weight_inner) in corners {
-            let flat_idx = (li.clone().mul_scalar(stride_l)
-                + yi.clone().mul_scalar(stride_y)
-                + xi.clone())
-            .to_device(&device);
+            let idx_inner =
+                li.clone().mul_scalar(stride_l) + yi.clone().mul_scalar(stride_y) + xi.clone();
+            let flat_idx = idx_inner.to_device(&device);
             let corner_vals = grid_v.clone().select(0, flat_idx);
             let w_diff = Tensor::from_inner(weight_inner).unsqueeze_dim::<2>(1);
             let term = corner_vals * w_diff;
@@ -197,7 +197,8 @@ impl BilateralGrid {
             - grid_4d.clone().slice(s![.., ..GRID_H - 1, .., ..]);
         let dw = grid_4d.clone().slice(s![.., .., 1.., ..])
             - grid_4d.slice(s![.., .., ..GRID_W - 1, ..]);
-        let tv_loss = dl.powi_scalar(2).mean() + dh.powi_scalar(2).mean() + dw.powi_scalar(2).mean();
+        let tv_loss =
+            dl.powi_scalar(2).mean() + dh.powi_scalar(2).mean() + dw.powi_scalar(2).mean();
 
         let id_diff = Tensor::from_inner(self.identity_row.clone());
         let anchor_loss = (grid_v - id_diff).powi_scalar(2).mean();
@@ -246,7 +247,8 @@ impl Ppisp {
         let num_views = num_views.max(1);
         let inner_dev = device.clone().inner();
 
-        let exposure = Tensor::from_inner(Tensor::<1>::zeros([num_views], &inner_dev)).require_grad();
+        let exposure =
+            Tensor::from_inner(Tensor::<1>::zeros([num_views], &inner_dev)).require_grad();
         let vignette_center =
             Tensor::from_inner(Tensor::<2>::zeros([3, 2], &inner_dev)).require_grad();
         let vignette_alpha =
@@ -281,11 +283,7 @@ impl Ppisp {
         let v = view_idx.min(self.num_views - 1);
 
         // 1. Per-view exposure: rgb * 2^exposure.
-        let exp_v = self
-            .exposure
-            .clone()
-            .slice(s![v..v + 1])
-            .clamp(-4.0, 4.0);
+        let exp_v = self.exposure.clone().slice(s![v..v + 1]).clamp(-4.0, 4.0);
         let gain = (exp_v * std::f32::consts::LN_2).exp().reshape([1, 1, 1]);
         let rgb = rgb * gain;
 
@@ -417,9 +415,7 @@ impl Ppisp {
             let high_ratio = ((-x.clone() + 1.0) / one_minus_c).clamp(1e-5, 1.0);
             let y_high = -((-a + 1.0) * (high_ratio.log() * shoulder).exp()) + 1.0;
 
-            let is_low = Tensor::from_inner(
-                (x.inner() - center.inner()).lower_elem(0.0).float(),
-            );
+            let is_low = Tensor::from_inner((x.inner() - center.inner()).lower_elem(0.0).float());
             let y = is_low.clone() * y_low + (-is_low + 1.0) * y_high;
             let out_c = (y.clamp(1e-5, 1.0).log() * gamma).exp().clamp(0.0, 1.0);
             crf_channels.push(out_c);
@@ -435,7 +431,8 @@ impl Ppisp {
         let color_l2 = self.color_delta.clone().powi_scalar(2).mean();
         let crf_l2 = self.crf_params.clone().powi_scalar(2).mean();
 
-        let reg_loss = (exp_zero_mean + exp_l2 * 0.1 + vig_l2 + color_l2 + crf_l2) * self.reg_weight;
+        let reg_sum = exp_zero_mean + exp_l2 * 0.1 + vig_l2 + color_l2 + crf_l2;
+        let reg_loss = reg_sum * self.reg_weight;
 
         (adjusted, reg_loss)
     }
@@ -511,7 +508,11 @@ impl AppearanceCompensation {
         })
     }
 
-    pub(crate) fn apply(&self, mut rgb: Tensor<3>, view_idx: usize) -> (Tensor<3>, Option<Tensor<1>>) {
+    pub(crate) fn apply(
+        &self,
+        mut rgb: Tensor<3>,
+        view_idx: usize,
+    ) -> (Tensor<3>, Option<Tensor<1>>) {
         let mut total_reg: Option<Tensor<1>> = None;
         if let Some(ppisp) = &self.ppisp {
             let (out, reg) = ppisp.apply(rgb, view_idx);

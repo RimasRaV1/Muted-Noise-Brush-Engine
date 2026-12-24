@@ -223,8 +223,8 @@ async fn load_dataset_inner(
             }
 
             let depth_entry = lookup_depth_scale(&depth_scale_map, depth_path.as_deref(), path);
-            let (depth_scale, depth_offset, explicit_scale) = depth_entry
-                .map_or((1.0, 0.0, false), |e| (e.scale, e.offset, true));
+            let (depth_scale, depth_offset, explicit_scale) =
+                depth_entry.map_or((1.0, 0.0, false), |e| (e.scale, e.offset, true));
             let image = LoadImage::new(
                 vfs.clone(),
                 path.to_path_buf(),
