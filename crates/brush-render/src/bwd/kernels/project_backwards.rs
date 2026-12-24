@@ -173,11 +173,10 @@ pub fn project_backwards_kernel(
     let v_color_b = v_rasterize_grads[rg_base + 7];
     let v_alpha_in = v_rasterize_grads[rg_base + 8];
     let v_refine_in = v_rasterize_grads[rg_base + 9];
-    let v_depth_in = if comptime![render_depth] {
-        v_rasterize_grads[rg_base + 10]
-    } else {
-        0.0f32
-    };
+    let mut v_depth_in = 0.0f32;
+    if comptime![render_depth] {
+        v_depth_in = v_rasterize_grads[rg_base + 10];
+    }
 
     let any_grad = v_mean2d_x != 0.0f32
         || v_mean2d_y != 0.0f32
